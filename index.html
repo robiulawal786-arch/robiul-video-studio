@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10131f">
+<title>Robiul Video Studio</title>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{color-scheme:dark;--bg:#10131f;--panel:#1a2030;--line:#30394e;--text:#f5f7ff;--muted:#aab3c8;--accent:#8b7cff;--good:#6dd6a5}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:18px 16px 14px;background:#151a29;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2}
+h1{font-size:21px;margin:0}header p{margin:4px 0 0;color:var(--muted);font-size:13px}
+main{max-width:760px;margin:auto;padding:14px;display:grid;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+h2{font-size:16px;margin:0 0 12px}.muted{color:var(--muted);font-size:13px}
+button,.filebtn{border:0;border-radius:12px;padding:12px 14px;background:var(--accent);color:white;font-weight:700;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer}
+button.secondary,.filebtn.secondary{background:#2b3449;color:#eef1ff}button:disabled{opacity:.45;cursor:not-allowed}
+input,textarea,select{width:100%;background:#111725;border:1px solid var(--line);border-radius:10px;padding:11px;color:var(--text);font:inherit}
+label{display:block;color:#dce2f2;font-size:13px;margin:10px 0 6px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1;min-width:130px}
+.previewWrap{display:flex;justify-content:center;background:#090c14;border-radius:14px;padding:12px}
+canvas{width:min(100%,300px);aspect-ratio:9/16;background:#252b3b;border-radius:8px;object-fit:contain}
+.clip{display:flex;align-items:center;gap:7px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}
+.clip span{flex:1;min-width:0;overflow-wrap:anywhere}.clip button{padding:7px 10px;min-width:36px}
+.progress{height:8px;background:#101725;border-radius:99px;overflow:hidden;margin:10px 0}.progress i{display:block;height:100%;width:0;background:var(--good)}
+.note{background:#27243b;border:1px solid #514a7b;padding:10px;border-radius:10px;color:#e7e2ff;font-size:13px}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:0 20px 24px}
+a{color:#c7c0ff;display:inline-block;margin-top:10px}.small{font-size:12px}
+</style>
+</head>
+<body>
+<header><h1>🎬 Robiul Video Studio</h1><p>Your simple phone-first studio · Dr.RobiulAwal</p></header>
+<main>
+<section class="card">
+<h2>1. Add your video clips</h2>
+<p class="muted">Choose videos from your Android phone. Clips export in the order shown.</p>
+<label class="filebtn" for="videos">＋ Choose video clips</label><input id="videos" type="file" accept="video/*" multiple hidden>
+<div id="clipList"><p class="muted">No clips added yet.</p></div>
+</section>
+<section class="card">
+<h2>2. Make it yours</h2>
+<div class="row"><div><label for="ratio">Video format</label><select id="ratio"><option value="9:16">Shorts · 9:16</option><option value="16:9">YouTube · 16:9</option><option value="1:1">Square · 1:1</option></select></div>
+<div><label for="quality">Export quality</label><select id="quality"><option value="720">720p</option><option value="540">540p (smaller file)</option></select></div></div>
+<label for="overlay">Text on video (optional)</label><input id="overlay" maxlength="80" placeholder="Example: JUST ONE?!">
+<label for="music">Background music (optional)</label><input id="music" type="file" accept="audio/*">
+<p class="muted small">Your original clip audio is retained where the browser supports it. Background music is mixed quietly underneath.</p>
+<label for="title">YouTube title</label><input id="title" maxlength="100" placeholder="Enter your video title">
+<label for="desc">YouTube description</label><textarea id="desc" rows="3" placeholder="Write a short description..."></textarea>
+</section>
+<section class="card">
+<h2>3. Preview and export</h2>
+<div class="previewWrap"><canvas id="stage" width="405" height="720"></canvas></div>
+<p class="muted">Preview shows the first clip. Export combines every clip in the order shown.</p>
+<div class="row"><button id="preview" class="secondary" disabled>▶ Preview first clip</button><button id="export" disabled>Export video</button></div>
+<div class="progress"><i id="bar"></i></div><p id="status" class="muted" aria-live="polite">Add at least one clip to begin.</p>
+<a id="download" hidden download="robiul-video">Download your video</a>
+</section>
+<section class="card">
+<h2>4. Publish to YouTube</h2>
+<p class="muted">Save the exported video, then upload it yourself through YouTube Studio. This version does not access your Google account or upload automatically.</p>
+<button id="youtube" class="secondary">Open YouTube Studio</button>
+</section>
+<div class="note">Free starter version: editing and export happen in your browser. MP4 or WebM availability depends on your Android browser. Start with short clips to avoid running out of phone memory.</div>
+</main>
+<footer>Made for Dr.RobiulAwal · Keep your original clips backed up.</footer>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+let clips=[],previewUrl=null,previewVideo=null,previewFrame=0,exporting=false;
+const canvas=$('stage'),ctx=canvas.getContext('2d');
+
+function dimensions(){
+ const q=+$('quality').value,r=$('ratio').value;
+ if(r==='9:16')return [Math.round(q*9/16),q];
+ if(r==='16:9')return [q,Math.round(q*9/16)];
+ return [q,q];
+}
+function setCanvas(){const [w,h]=dimensions();canvas.width=w;canvas.height=h;drawPoster()}
+function drawPoster(){
+ ctx.fillStyle='#252b3b';ctx.fillRect(0,0,canvas.width,canvas.height);
+ ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';
+ ctx.font=`bold ${Math.max(22,canvas.width*.07)}px system-ui`;
+ ctx.fillText('Your video preview',canvas.width/2,canvas.height/2);
+ const t=$('overlay').value.trim();if(t)drawText(t);
+}
+function drawText(t){
+ ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
+ const size=Math.max(22,canvas.width*.075);ctx.font=`900 ${size}px system-ui`;
+ ctx.lineWidth=Math.max(4,size*.12);ctx.strokeStyle='rgba(0,0,0,.85)';ctx.fillStyle='#fff';
+ ctx.strokeText(t,canvas.width/2,canvas.height*.82,canvas.width*.9);
+ ctx.fillText(t,canvas.width/2,canvas.height*.82,canvas.width*.9);ctx.restore();
+}
+function drawVideo(v){
+ if(!v.videoWidth||!v.videoHeight)return;
+ ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height);
+ const scale=Math.max(canvas.width/v.videoWidth,canvas.height/v.videoHeight);
+ const w=v.videoWidth*scale,h=v.videoHeight*scale;
+ ctx.drawImage(v,(canvas.width-w)/2,(canvas.height-h)/2,w,h);
+ const t=$('overlay').value.trim();if(t)drawText(t);
+}
+function clearPreview(){
+ cancelAnimationFrame(previewFrame);
+ if(previewVideo){previewVideo.pause();previewVideo.removeAttribute('src');previewVideo.load();previewVideo=null}
+ if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null}
+}
+function loadPreview(file){
+ clearPreview();previewUrl=URL.createObjectURL(file);
+ previewVideo=document.createElement('video');previewVideo.src=previewUrl;
+ previewVideo.muted=true;previewVideo.playsInline=true;previewVideo.preload='auto';
+ previewVideo.onloadeddata=()=>drawVideo(previewVideo);
+}
+function refresh(){
+ const box=$('clipList');box.replaceChildren();
+ if(!clips.length){const p=document.createElement('p');p.className='muted';p.textContent='No clips added yet.';box.append(p)}
+ clips.forEach((f,i)=>{
+  const d=document.createElement('div');d.className='clip';
+  const s=document.createElement('span');s.textContent=`${i+1}. ${f.name}`;
+  const make=(txt,fn,disabled=false)=>{const b=document.createElement('button');b.className='secondary';b.textContent=txt;b.disabled=disabled||exporting;b.onclick=fn;return b};
+  d.append(s,
+   make('↑',()=>{[clips[i-1],clips[i]]=[clips[i],clips[i-1]];refresh()},i===0),
+   make('↓',()=>{[clips[i+1],clips[i]]=[clips[i],clips[i+1]];refresh()},i===clips.length-1),
+   make('✕',()=>{clips.splice(i,1);refresh();if(clips.length)loadPreview(clips[0]);else{clearPreview();drawPoster()}})
+  );box.append(d);
+ });
+ $('preview').disabled=!clips.length||exporting;$('export').disabled=!clips.length||exporting;
+}
+$('videos').addEventListener('change',e=>{
+ const added=Array.from(e.target.files||[]).filter(f=>f.type.startsWith('video/'));
+ clips.push(...added);refresh();if(clips.length)loadPreview(clips[0]);e.target.value='';
+});
+$('preview').onclick=async()=>{
+ if(!clips.length||exporting)return;
+ loadPreview(clips[0]);
+ const v=previewVideo;
+ try{await new Promise((resolve,reject)=>{if(v.readyState>=2)return resolve();v.onloadeddata=resolve;v.onerror=reject})}
+ catch{ $('status').textContent='Could not preview this video format.';return}
+ try{await v.play();cancelAnimationFrame(previewFrame);
+  const loop=()=>{if(!v.paused&&!v.ended){drawVideo(v);previewFrame=requestAnimationFrame(loop)}};
+  loop();v.onended=()=>{cancelAnimationFrame(previewFrame);drawVideo(v)};
+ }catch{$('status').textContent='Tap Preview again if playback was blocked.'}
+};
+$('ratio').onchange=setCanvas;$('quality').onchange=setCanvas;
+$('overlay').oninput=()=>{if(previewVideo&&previewVideo.readyState>=2)drawVideo(previewVideo);else drawPoster()};
+
+function chooseMime(){
+ if(!window.MediaRecorder)return '';
+ const candidates=['video/mp4;codecs="avc1.42E01E,mp4a.40.2"','video/mp4','video/webm;codecs=vp9,opus','video/webm'];
+ return candidates.find(t=>MediaRecorder.isTypeSupported(t))||'';
+}
+function waitForEvent(target,success,error='error'){
+ return new Promise((resolve,reject)=>{
+  const ok=()=>{cleanup();resolve()},bad=()=>{cleanup();reject(new Error('Could not read a selected media file.'))};
+  const cleanup=()=>{target.removeEventListener(success,ok);target.removeEventListener(error,bad)};
+  target.addEventListener(success,ok,{once:true});target.addEventListener(error,bad,{once:true});
+ });
+}
+$('export').onclick=async()=>{
+ if(!clips.length||exporting)return;
+ const type=chooseMime();
+ if(!type){$('status').textContent='Your browser does not support video recording. Try Chrome on Android.';return}
+ exporting=true;refresh();$('status').textContent='Preparing export…';$('bar').style.width='0%';$('download').hidden=true;
+ let recorder=null,audioCtx=null,musicEl=null,musicUrl=null,raf=0;
+ const urls=[],audioNodes=[];
+ try{
+  if(!canvas.captureStream)throw new Error('Canvas video export is not supported in this browser.');
+  const stream=canvas.captureStream(30);
+  audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+  await audioCtx.resume();
+  const mix=audioCtx.createMediaStreamDestination();
+  if($('music').files[0]){
+   musicUrl=URL.createObjectURL($('music').files[0]);musicEl=new Audio(musicUrl);musicEl.loop=true;
+   const musicNode=audioCtx.createMediaElementSource(musicEl);musicNode.connect(mix);musicNode.connect(audioCtx.destination);audioNodes.push(musicNode);
+   await musicEl.play().catch(()=>{});
+  }
+  mix.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+  recorder=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:3500000,audioBitsPerSecond:128000});
+  const chunks=[];recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  const stopped=new Promise((resolve,reject)=>{recorder.onstop=resolve;recorder.onerror=()=>reject(new Error('The browser stopped recording.'))});
+  recorder.start(500);
+  for(let i=0;i<clips.length;i++){
+   const v=document.createElement('video');const url=URL.createObjectURL(clips[i]);urls.push(url);
+   v.src=url;v.playsInline=true;v.preload='auto';v.volume=1;
+   await waitForEvent(v,'loadedmetadata');
+   if(v.readyState<2)await waitForEvent(v,'loadeddata');
+   if(v.captureStream||v.mozCaptureStream){
+    const source=v.captureStream?v.captureStream():v.mozCaptureStream();
+    source.getAudioTracks().forEach(track=>{try{const src=audioCtx.createMediaStreamSource(new MediaStream([track]));src.connect(mix);audioNodes.push(src)}catch{}});
+   }
+   await v.play();
+   $('status').textContent=`Exporting clip ${i+1} of ${clips.length}…`;
+   await new Promise(resolve=>{
+    const frame=()=>{
+     if(v.ended||v.paused){resolve();return}
+     drawVideo(v);
+     const pct=Math.min(99,Math.round((i+v.currentTime/Math.max(v.duration,0.1))/clips.length*100));
+     $('bar').style.width=pct+'%';raf=requestAnimationFrame(frame);
+    };frame();v.onended=()=>{cancelAnimationFrame(raf);drawVideo(v);resolve()};
+   });
+   v.pause();v.removeAttribute('src');v.load();
+  }
+  recorder.stop();await stopped;
+  const blob=new Blob(chunks,{type});if(!blob.size)throw new Error('The export file was empty. Please try shorter clips.');
+  const outUrl=URL.createObjectURL(blob);const ext=type.includes('mp4')?'mp4':'webm';
+  const a=$('download');a.href=outUrl;a.download=`${($('title').value.trim()||'robiul-video').replace(/[^a-z0-9-_]/gi,'-')}.${ext}`;
+  a.textContent=`⬇ Download your ${ext.toUpperCase()} video`;a.hidden=false;a.click();
+  $('bar').style.width='100%';$('status').textContent=`Export complete (${ext.toUpperCase()}). Save it, then upload it to YouTube Studio.`;
+ }catch(err){
+  if(recorder&&recorder.state!=='inactive'){try{recorder.stop()}catch{}}
+  $('status').textContent='Export stopped: '+(err.message||'Try fewer or shorter clips, or use Chrome.');
+ }finally{
+  cancelAnimationFrame(raf);if(musicEl)musicEl.pause();
+  audioNodes.forEach(n=>{try{n.disconnect()}catch{}});
+  urls.forEach(u=>URL.revokeObjectURL(u));if(musicUrl)URL.revokeObjectURL(musicUrl);
+  if(audioCtx)await audioCtx.close().catch(()=>{});
+  exporting=false;refresh();
+ }
+};
+$('youtube').onclick=()=>window.open('https://studio.youtube.com/','_blank','noopener,noreferrer');
+setCanvas();
+if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script>
+</body></html>

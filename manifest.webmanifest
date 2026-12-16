@@ -1,0 +1,10 @@
+{
+  "name": "Robiul Video Studio",
+  "short_name": "Robiul Studio",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#10131f",
+  "theme_color": "#10131f",
+  "description": "A simple mobile-first video editor for Dr.RobiulAwal.",
+  "icons": []
+}
