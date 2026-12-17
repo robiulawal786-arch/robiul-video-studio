@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Dancing Elephant</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;display:grid;place-items:center;background:#090d1a;color:#fff;font-family:system-ui,-apple-system,sans-serif}
+    main{width:min(96vw,420px);display:grid;gap:12px;text-align:center}
+    canvas{width:100%;aspect-ratio:9/16;border-radius:18px;box-shadow:0 20px 60px #0008;background:#16172d}
+    button,a{border:0;border-radius:12px;padding:12px 16px;background:#ffdc5e;color:#171827;font-weight:800;font-size:15px;text-decoration:none;cursor:pointer}
+    button:disabled{opacity:.5}
+    #status{min-height:20px;color:#cdd3e7;font-size:13px}
+  </style>
+</head>
+<body>
+  <main>
+    <canvas id="stage" width="720" height="1280"></canvas>
+    <button id="export">Export dancing elephant video</button>
+    <div id="status" aria-live="polite">12-second vertical video</div>
+  </main>
+  <script>
+    'use strict';
+    const canvas=document.getElementById('stage');
+    const ctx=canvas.getContext('2d');
+    const status=document.getElementById('status');
+    const exportButton=document.getElementById('export');
+    let previewStart=performance.now();
+    let previewFrame=0;
+
+    const colors=['#ff6b91','#ffd166','#6cdbac','#6c8cff','#c78cff','#ff9f43'];
+    const confetti=Array.from({length:55},(_,i)=>({
+      x:(i*137.5)%720,y:(i*83.3)%1280,
+      speed:90+(i%7)*22,size:8+(i%5)*3,
+      color:colors[i%colors.length],rotation:i*.71
+    }));
+
+    function roundedRect(x,y,w,h,r){
+      ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.closePath();
+    }
+    function ellipse(x,y,rx,ry,fill){
+      ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();
+    }
+    function drawConfetti(t){
+      for(const c of confetti){
+        const y=(c.y-t*c.speed/1000*120+1280)%1280;
+        ctx.save();ctx.translate(c.x,y);ctx.rotate(c.rotation+t*.002*(1+c.size/10));
+        ctx.fillStyle=c.color;ctx.fillRect(-c.size/2,-c.size/4,c.size,c.size/2);ctx.restore();
+      }
+    }
+    function drawText(){
+      ctx.save();
+      ctx.textAlign='center';
+      ctx.font='900 72px system-ui';
+      ctx.lineWidth=12;ctx.strokeStyle='#2a1d57';ctx.strokeText('ELEPHANT',360,125);
+      ctx.fillStyle='#ffffff';ctx.fillText('ELEPHANT',360,125);
+      ctx.font='900 58px system-ui';
+      ctx.strokeText('DANCE PARTY!',360,186);
+      ctx.fillStyle='#ffdc5e';ctx.fillText('DANCE PARTY!',360,186);
+      ctx.restore();
+    }
+    function drawLeg(x,y,w,h,phase){
+      ctx.save();ctx.translate(x,y);ctx.rotate(phase);
+      ctx.fillStyle='#737fac';roundedRect(-w/2,-10,w,h,w*.45);ctx.fill();
+      ctx.fillStyle='#626a98';ellipse(0,h-5,w*.48,22,'#626a98');
+      ctx.restore();
+    }
+    function drawElephant(t){
+      const beat=Math.sin(t*Math.PI*4);
+      const hop=Math.abs(Math.sin(t*Math.PI*2))*28;
+      const tilt=Math.sin(t*Math.PI*2)*.035;
+      ctx.save();
+      ctx.translate(360,760-hop);
+      ctx.rotate(tilt);
+
+      // shadow
+      ellipse(0,350,250,38,'rgba(29,22,72,.28)');
+
+      // rear legs
+      drawLeg(-150,150,85,235,Math.sin(t*Math.PI*2)*-.10);
+      drawLeg(150,150,85,235,Math.sin(t*Math.PI*2)*.10);
+
+      // body
+      ctx.fillStyle='#7f89b5';ctx.beginPath();ctx.ellipse(0,0,220,175,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#929bc4';ctx.beginPath();ctx.ellipse(-20,-18,170,130,0,0,Math.PI*2);ctx.fill();
+
+      // head
+      ellipse(-205,-20,118,132,'#7f89b5');
+      ellipse(-205,-20,94,108,'#929bc4');
+      ellipse(-205,-20,70,82,'#7f89b5');
+
+      // ears
+      ctx.save();ctx.translate(-205,-5);
+      ctx.rotate(Math.sin(t*Math.PI*2)*-.16);
+      ellipse(-102,0,112,148,'#69769f');
+      ellipse(-102,0,82,118,'#8d96bd');
+      ctx.restore();
+      ctx.save();ctx.translate(-205,-5);
+      ctx.rotate(Math.sin(t*Math.PI*2+.5)*.16);
+      ellipse(102,0,112,148,'#69769f');
+      ellipse(102,0,82,118,'#8d96bd');
+      ctx.restore();
+
+      // eyes
+      ellipse(-245,-38,12,16,'#20243a');
+      ellipse(-165,-38,12,16,'#20243a');
+      ellipse(-249,-43,4,5,'#fff');
+      ellipse(-169,-43,4,5,'#fff');
+
+      // trunk
+      ctx.save();ctx.translate(-205,55);
+      ctx.rotate(Math.sin(t*Math.PI*2)*.12);
+      ctx.strokeStyle='#7f89b5';ctx.lineCap='round';ctx.lineWidth=80;
+      ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(-25,155,-8,260);ctx.stroke();
+      ctx.strokeStyle='#929bc4';ctx.lineWidth=38;
+      ctx.beginPath();ctx.moveTo(-2,4);ctx.quadraticCurveTo(-22,155,-8,250);ctx.stroke();
+      ctx.restore();
+
+      // front arms/legs
+      ctx.fillStyle='#737fac';
+      ctx.save();ctx.translate(-175,115);ctx.rotate(Math.sin(t*Math.PI*2)*-.28);
+      roundedRect(-42,-10,84,285,42);ctx.fill();ellipse(0,265,48,24,'#626a98');ctx.restore();
+      ctx.save();ctx.translate(175,115);ctx.rotate(Math.sin(t*Math.PI*2)*.28);
+      roundedRect(-42,-10,84,285,42);ctx.fill();ellipse(0,265,48,24,'#626a98');ctx.restore();
+
+      // tiny tail
+      ctx.save();ctx.translate(210,35);ctx.rotate(Math.sin(t*Math.PI*2)*-.25);
+      ctx.strokeStyle='#737fac';ctx.lineWidth=18;ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(90,55,95,130);ctx.stroke();
+      ctx.fillStyle='#626a98';ctx.beginPath();ctx.moveTo(80,115);ctx.lineTo(110,132);ctx.lineTo(88,150);ctx.closePath();ctx.fill();
+      ctx.restore();
+
+      // hat
+      ctx.save();ctx.translate(-205,-125);ctx.rotate(Math.sin(t*Math.PI*2)*.08);
+      ctx.fillStyle='#ff6b91';ctx.beginPath();ctx.moveTo(-95,-20);ctx.lineTo(95,-20);ctx.lineTo(65,-80);ctx.lineTo(-65,-80);ctx.closePath();ctx.fill();
+      ctx.fillStyle='#ffdc5e';ctx.fillRect(-105,-20,210,28);
+      ctx.restore();
+
+      ctx.restore();
+
+      // beat pulse
+      ctx.save();ctx.globalAlpha=.12+.08*Math.max(0,beat);
+      ctx.fillStyle='#ffdc5e';ctx.beginPath();ctx.arc(360,760,300+beat*12,0,Math.PI*2);ctx.fill();ctx.restore();
+    }
+    function draw(t){
+      ctx.fillStyle='#17182f';ctx.fillRect(0,0,720,1280);
+      const sky=ctx.createLinearGradient(0,0,0,1280);sky.addColorStop(0,'#55358a');sky.addColorStop(.55,'#282d63');sky.addColorStop(1,'#15172b');
+      ctx.fillStyle=sky;ctx.fillRect(0,0,720,1280);
+
+      // disco lights
+      ctx.globalCompositeOperation='screen';
+      for(let i=0;i<5;i++){
+        const angle=t*.55+i*1.2;
+        const x=360+Math.cos(angle)*260,y=520+Math.sin(angle)*220;
+        const g=ctx.createRadialGradient(x,y,0,x,y,170);g.addColorStop(0,colors[i%colors.length]+'aa');g.addColorStop(1,'#0000');
+        ctx.fillStyle=g;ctx.fillRect(x-170,y-170,340,340);
+      }
+      ctx.globalCompositeOperation='source-over';
+
+      // floor
+      ctx.fillStyle='#11152c';ctx.fillRect(0,1010,720,270);
+      ctx.strokeStyle='#5965a0';ctx.lineWidth=3;
+      for(let i=-5;i<10;i++){
+        ctx.beginPath();ctx.moveTo(360,1010);ctx.lineTo(i*120,1280);ctx.stroke();
+      }
+      for(let y=1040;y<1280;y+=48){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(720,y);ctx.stroke()}
+
+      drawConfetti(t);
+      drawText();
+      drawElephant(t);
+    }
+    function previewLoop(now){
+      const t=((now-previewStart)/1000)%12;
+      draw(t);previewFrame=requestAnimationFrame(previewLoop);
+    }
+    previewFrame=requestAnimationFrame(previewLoop);
+
+    function makeBeat(ctx){
+      const dest=ctx.createMediaStreamDestination();
+      let next=ctx.currentTime;
+      function schedule(){
+        while(next<ctx.currentTime+1){
+          const kick=ctx.createOscillator(),gain=ctx.createGain();
+          kick.type='sine';kick.frequency.setValueAtTime(150,next);kick.frequency.exponentialRampToValueAtTime(45,next+.12);
+          gain.gain.setValueAtTime(.55,next);gain.gain.exponentialRampToValueAtTime(.001,next+.18);
+          kick.connect(gain).connect(dest);kick.start(next);kick.stop(next+.2);
+          next+=.5;
+        }
+      }
+      const timer=setInterval(schedule,100);schedule();
+      return {dest,timer};
+    }
+
+    exportButton.addEventListener('click',async()=>{
+      cancelAnimationFrame(previewFrame);
+      exportButton.disabled=true;
+      const audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+      await audioCtx.resume();
+      const beat=makeBeat(audioCtx);
+      const stream=canvas.captureStream(30);
+      beat.dest.stream.getAudioTracks().forEach(track=>stream.addTrack(track));
+      const candidates=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+      const mime=candidates.find(t=>MediaRecorder.isTypeSupported(t))||'';
+      if(!mime){status.textContent='This browser cannot record WebM video.';exportButton.disabled=false;return}
+      const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:5000000,audioBitsPerSecond:128000});
+      const chunks=[];
+      recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+      const stopped=new Promise(resolve=>recorder.onstop=resolve);
+      const start=performance.now();
+      recorder.start(250);
+      function recordFrame(now){
+        const elapsed=(now-start)/1000;
+        draw(Math.min(elapsed,12));
+        if(elapsed<12){
+          status.textContent=`Recording… ${Math.ceil(12-elapsed)} seconds`;
+          requestAnimationFrame(recordFrame);
+        }else{
+          recorder.stop();
+        }
+      }
+      requestAnimationFrame(recordFrame);
+      await stopped;
+      clearInterval(beat.timer);
+      await audioCtx.close();
+      const blob=new Blob(chunks,{type:'video/webm'});
+      const url=URL.createObjectURL(blob);
+      const link=document.createElement('a');link.href=url;link.download='dancing-elephant.webm';link.textContent='Download dancing-elephant.webm';
+      link.style.cssText='display:inline-block';
+      document.querySelector('main').append(link);
+      status.textContent='Your 12-second video is ready.';
+      exportButton.disabled=false;
+    });
+  </script>
+</body>
+</html>
